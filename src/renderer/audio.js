@@ -1,5 +1,6 @@
 // Microphone, speaker and signalling tones.
-const CADENCE = { ringback: [[425], 1, 4], busy: [[425], 0.5, 0.5], ring: null };
+import { playRingtone, ringtone } from './ringtones.js';
+const CADENCE = { ringback: [[425], 1, 4], busy: [[425], 0.5, 0.5] };
 const KEYS = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], '*': [941, 1209], 0: [941, 1336], '#': [941, 1477] };
 const sink = async (ctx, id) => { try { await ctx.setSinkId(!id || id === 'default' ? '' : id); } catch { /* device gone: stay on default */ } };
 
@@ -28,10 +29,16 @@ export class Audio {
   #tone(ctx, freqs, at, len, vol) { const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.01); g.gain.setValueAtTime(vol, at + len - 0.02); g.gain.linearRampToValueAtTime(0, at + len); g.connect(ctx.destination); for (const f of freqs) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(at); o.stop(at + len); } }
   /** kind: ring | ringback | busy | null */
   async signal(kind) {
-    if (this.kind === kind) return; this.kind = kind; clearInterval(this.sigTimer); const old = this.sig; this.sig = null; old?.close(); if (!kind) return;
+    if (this.kind === kind) return; if (kind) this.preview(null); this.kind = kind; clearInterval(this.sigTimer); const old = this.sig; this.sig = null; old?.close(); if (!kind) return;
     const ctx = new AudioContext(); this.sig = ctx; await sink(ctx, kind === 'ring' ? this.cfg.ringer : this.cfg.speaker); if (this.sig !== ctx) return;
-    const ring = () => { const t = ctx.currentTime + 0.05; [0, 0.18, 0.36, 0.9, 1.08, 1.26].forEach((d, i) => this.#tone(ctx, [[659, 1318], [784, 1568], [988, 1976]][i % 3], t + d, 0.17, 0.12)); };
-    const [f, on, off] = CADENCE[kind] || []; const beat = () => (kind === 'ring' ? ring() : this.#tone(ctx, f, ctx.currentTime + 0.02, on, 0.08)); beat(); this.sigTimer = setInterval(beat, kind === 'ring' ? 3000 : (on + off) * 1000); if (kind === 'busy') setTimeout(() => { if (this.sig === ctx) this.signal(null); }, 2500);
+    const tune = this.cfg.ringtone;
+    const [f, on, off] = CADENCE[kind] || []; const beat = () => (kind === 'ring' ? playRingtone(ctx, tune) : this.#tone(ctx, f, ctx.currentTime + 0.02, on, 0.08)); beat(); this.sigTimer = setInterval(beat, kind === 'ring' ? ringtone(tune).period * 1000 : (on + off) * 1000); if (kind === 'busy') setTimeout(() => { if (this.sig === ctx) this.signal(null); }, 2500);
+  }
+  /** Play a ringtone once on the ringer device; null stops it. Never sounds over a call. */
+  async preview(id) {
+    clearTimeout(this.demoTimer); const old = this.demo; this.demo = null; old?.close(); if (!id || this.kind || this.ctx) return;
+    const ctx = new AudioContext(); this.demo = ctx; await sink(ctx, this.cfg.ringer); if (this.demo !== ctx) return;
+    const s = playRingtone(ctx, id); this.demoTimer = setTimeout(() => { if (this.demo === ctx) this.preview(null); }, s * 1000 + 300);
   }
   async key(d) { if (!KEYS[d]) return; this.keys ||= new AudioContext(); if (this.keySink !== this.cfg.speaker) { this.keySink = this.cfg.speaker; await sink(this.keys, this.cfg.speaker); } this.#tone(this.keys, KEYS[d], this.keys.currentTime, 0.12, 0.05); }
 }

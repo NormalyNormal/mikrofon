@@ -8,11 +8,11 @@ Paczki są na stronie [Releases](../../releases/latest).
 
 | System | Plik |
 |---|---|
-| macOS (Apple Silicon) | `MikroFon-1.0.0-mac-arm64.zip` |
-| macOS (Intel) | `MikroFon-1.0.0-mac-x64.zip` |
-| Windows 64-bit | `MikroFon-1.0.0-win-x64.exe` |
-| Ubuntu, Debian | `MikroFon-1.0.0-linux-amd64.deb` |
-| inne dystrybucje | `MikroFon-1.0.0-linux-x86_64.AppImage` |
+| macOS (Apple Silicon) | `MikroFon-WERSJA-mac-arm64.zip` |
+| macOS (Intel) | `MikroFon-WERSJA-mac-x64.zip` |
+| Windows 64-bit | `MikroFon-WERSJA-win-x64.exe` |
+| Ubuntu, Debian | `MikroFon-WERSJA-linux-amd64.deb` |
+| inne dystrybucje | `MikroFon-WERSJA-linux-x86_64.AppImage` |
 
 Na Macu przenieś aplikację do folderu Aplikacje, bo inaczej aktualizacje się nie zainstalują.
 
