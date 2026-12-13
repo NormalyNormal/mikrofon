@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, nativeTheme, Notification, protocol, net, safeStorage, systemPreferences, powerMonitor, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, nativeTheme, Notification, protocol, net, safeStorage, systemPreferences, powerMonitor, shell, session, dialog } = require('electron');
 const path = require('path'); const fs = require('fs'); const crypto = require('crypto'); const { pathToFileURL } = require('url');
 const { Store, DEFAULTS } = require('./store'); const { UserAgent } = require('./sip/ua'); const { Recorder } = require('./recorder'); const { Updater } = require('./updater'); const pkg = require('../../package.json');
 
@@ -78,7 +78,7 @@ function createWindow() {
 }
 function applySystem() { nativeTheme.themeSource = store.config.theme; win?.setAlwaysOnTop(store.config.alwaysOnTop); if (app.isPackaged && process.platform !== 'linux') app.setLoginItemSettings({ openAtLogin: store.config.openAtLogin, args: ['--hidden'] }); }
 async function setConfig(patch) {
-  const before = JSON.stringify(store.config.codecs); for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && !['accounts', 'active', 'bounds'].includes(k)) store.config[k] = v;
+  const before = JSON.stringify(store.config.codecs); for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && !['accounts', 'active', 'bounds', 'ringtoneFile', 'ringtoneName'].includes(k)) store.config[k] = v;
   store.config.codecs = store.config.codecs.filter((c) => DEFAULTS.codecs.includes(c)); if (!store.config.codecs.length) store.config.codecs = [...DEFAULTS.codecs];
   store.save('config'); if (ua) { ua.dnd = store.config.dnd; if (JSON.stringify(store.config.codecs) !== before) ua.cfg.codecs = store.config.codecs; } applySystem(); updateTray(); if ('language' in patch) menu(); send('config', publicConfig());
 }
@@ -106,6 +106,10 @@ const handlers = {
   message: async (to, text) => { text = String(text).slice(0, 4000); const peer = String(to).trim().replace(/^sips?:/i, ''); if (!ua?.ready) return { error: 'offline' }; if (!ua.toUri(peer)) return { error: 'badNumber' }; const m = addMessage({ peer, name: contactName(peer), text, out: true, state: 'sending' }); const r = await ua.message(peer, text); m.state = r.ok ? 'sent' : 'failed'; m.detail = r.ok ? '' : `${r.code || ''} ${r.reason || ''}`.trim(); store.save('messages'); send('messages', store.messages); return {}; },
   readThread: (peer) => { let n = 0; for (const m of store.messages) if (m.peer === peer && !m.read) { m.read = true; n++; } if (n) { store.save('messages'); send('messages', store.messages); } },
   deleteThread: (peer) => { store.messages = store.messages.filter((m) => m.peer !== peer); store.save('messages'); send('messages', store.messages); },
+  pickRingtone: async () => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: T('Dźwięk', 'Audio'), extensions: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'opus', 'flac'] }] }); if (r.canceled || !r.filePaths[0]) return {};
+    try { const src = r.filePaths[0]; if (fs.statSync(src).size > 20 * 1024 * 1024) return { error: 'fileTooBig' }; const name = `ringtone-${Date.now()}${path.extname(src).toLowerCase()}`; fs.copyFileSync(src, path.join(app.getPath('userData'), name)); const old = store.config.ringtoneFile; if (old) fs.rmSync(path.join(app.getPath('userData'), path.basename(old)), { force: true }); Object.assign(store.config, { ringtoneFile: name, ringtoneName: path.basename(src, path.extname(src)).slice(0, 80), ringtone: 'custom' }); store.save('config'); send('config', publicConfig()); return { ok: true }; } catch { return { error: 'badRingtone' }; }
+  },
   updateCheck: () => updater.check(), updateInstall: async () => { if (ua?.calls.size) return { error: 'inCall' }; if (await updater.install()) app.quit(); return {}; },
   openRecordings: () => { fs.mkdirSync(recordings(), { recursive: true }); return shell.openPath(recordings()); }, micAccess: async () => (process.platform === 'darwin' && !app.commandLine.hasSwitch('use-fake-device-for-media-stream') ? systemPreferences.askForMediaAccess('microphone') : true),
 };
@@ -115,7 +119,7 @@ ipcMain.on('mic', (e, b) => { if (!trusted(e) || !ua || !(b instanceof ArrayBuff
 
 app.whenReady().then(async () => {
   store = new Store(app.getPath('userData'), safeStorage); nativeTheme.themeSource = store.config.theme;
-  protocol.handle('app', (r) => { const u = new URL(r.url); const f = path.normalize(path.join(RENDERER, decodeURIComponent(u.pathname))); if (u.host !== 'ui' || !f.startsWith(RENDERER + path.sep)) return new Response('', { status: 404 }); return net.fetch(pathToFileURL(f).href); });
+  protocol.handle('app', (r) => { const u = new URL(r.url); if (u.host === 'ui' && u.pathname === '/custom-ringtone') { const own = store.config.ringtoneFile && path.join(app.getPath('userData'), path.basename(store.config.ringtoneFile)); return own && fs.existsSync(own) ? net.fetch(pathToFileURL(own).href) : new Response('', { status: 404 }); } const f = path.normalize(path.join(RENDERER, decodeURIComponent(u.pathname))); if (u.host !== 'ui' || !f.startsWith(RENDERER + path.sep)) return new Response('', { status: 404 }); return net.fetch(pathToFileURL(f).href); });
   const ok = (p) => ['media', 'speaker-selection'].includes(p); session.defaultSession.setPermissionRequestHandler((_w, p, cb) => cb(ok(p))); session.defaultSession.setPermissionCheckHandler((_w, p) => ok(p));
   updater = new Updater({ ...pkg.update, url: app.isPackaged || process.env.MIKROFON_DATA ? pkg.update?.url : '', version: app.getVersion(), dir: path.join(app.getPath('userData'), 'updates'), fetch: (u, o) => net.fetch(u, o) }); updater.on('state', (s) => send('update', s));
   tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'))); if (process.platform !== 'darwin') tray.on('click', () => show());

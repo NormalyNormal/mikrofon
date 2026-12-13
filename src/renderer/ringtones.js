@@ -1,24 +1,38 @@
-// Built-in ringtones, synthesised so no sound files are needed.
-// Each note: [frequencies, start (s), length (s)]. `fade` notes die away like a struck bar or bell.
-const bell = (at) => Array.from({ length: 20 }, (_, i) => [[i % 2 ? 1060 : 1330], at + i * 0.045, 0.045]);
-export const RINGTONES = {
-  classic: { period: 3, volume: 0.12, notes: [[[659, 1318], 0, 0.17], [[784, 1568], 0.18, 0.17], [[988, 1976], 0.36, 0.17], [[659, 1318], 0.9, 0.17], [[784, 1568], 1.08, 0.17], [[988, 1976], 1.26, 0.17]] },
-  bell: { period: 4, volume: 0.16, notes: [...bell(0), ...bell(1.3)] },
-  digital: { period: 2.5, volume: 0.11, wave: 'square', notes: [0, 0.12, 0.24, 0.7, 0.82, 0.94].map((t) => [[1046], t, 0.08]) },
-  marimba: { period: 3.2, volume: 0.22, fade: true, notes: [523, 659, 784, 1046, 784, 659, 880, 1046].map((f, i) => [[f, f * 4], i * 0.17, 0.4]) },
-  chime: { period: 3.5, volume: 0.2, fade: true, notes: [[[784, 1568], 0, 1], [[622, 1244], 0.55, 1.5]] },
-  calm: { period: 4, volume: 0.14, fade: true, notes: [[[392], 0, 1.4], [[494], 0.45, 1.4], [[587], 0.9, 1.8]] },
-};
-export const ringtone = (id) => RINGTONES[id] || RINGTONES.classic;
+// Built-in ringtones: original tunes plus a few public-domain classics, synthesised so no sound files are needed.
+// Score: notes separated by spaces, `+` joins a chord, `_` is a rest, `*n` sets the length in steps.
 
-/** Schedule one pass of a ringtone; returns its length in seconds. */
+// volume, note ring-out (steps added), partials [ratio, gain], decay shape
+const SOUND = {
+  marimba: { v: 0.2, ring: 2, fade: true, p: [[1, 1], [4, 0.25]] }, bells: { v: 0.15, ring: 6, fade: true, p: [[1, 1], [2.76, 0.35], [5.4, 0.12]] }, glass: { v: 0.16, ring: 4, fade: true, p: [[1, 1], [3, 0.2]] },
+  piano: { v: 0.18, ring: 3, fade: true, p: [[1, 1], [2, 0.45], [3, 0.2], [4, 0.1]] }, pluck: { v: 0.27, ring: 1, fade: true, wave: 'triangle', p: [[1, 1], [2, 0.3]] }, soft: { v: 0.17, ring: 2, fade: true, p: [[1, 1], [2, 0.12]] },
+  synth: { v: 0.11, ring: 0, wave: 'sawtooth', p: [[1, 1], [1.006, 0.8]] }, retro: { v: 0.12, ring: 0, wave: 'square', p: [[1, 1]] }, tone: { v: 0.13, ring: 0, p: [[1, 1], [2, 0.35]] }, whistle: { v: 0.18, ring: 0, p: [[1, 1]] },
+};
+const T = (group, sound, step, score, gap = 1) => ({ group, sound, step, score, gap }); const times = (s, n) => Array(n).fill(s).join(' ');
+export const RINGTONES = {
+  classic: T('phones', 'tone', 0.18, 'E5 G5 B5 _*2 E5 G5 B5', 1.5), bell: T('phones', 'tone', 0.045, `${times('E6 C6', 11)} _*8 ${times('E6 C6', 11)}`, 1.8), digital: T('phones', 'retro', 0.1, 'C6 _ C6 _ C6 _*3 C6 _ C6 _ C6', 1.4), office: T('phones', 'tone', 0.05, `${times('A5 F5', 10)} _*6 ${times('A5 F5', 10)}`, 1.8), american: T('phones', 'tone', 0.06, times('A4+B4 A4+C5', 16), 2.5), beeper: T('phones', 'retro', 0.07, `${times('A6 _', 4)} _*5 ${times('A6 _', 4)}`, 1.4), trill: T('phones', 'whistle', 0.05, `${times('G6 E6', 6)} _*4 ${times('A6 F6', 6)} _*4 ${times('B6 G6', 6)}`, 1.5),
+  marimba: T('modern', 'marimba', 0.17, 'C5 E5 G5 C6 G5 E5 A5 C6'), aurora: T('modern', 'glass', 0.15, 'D5 A5 F#5 D6*2 C#6 A5*2 B5 F#5 A5 E6*3'), pulse: T('modern', 'synth', 0.12, 'A4 _ A4 C5 _ E5 _ D5 A4 _ A4 C5 _ G5 _ E5'), orbit: T('modern', 'marimba', 0.13, 'G4 D5 B4 G5 D5 B5 G5 D6 E4 B4 G4 E5 B4 G5 E5 B5'), skyline: T('modern', 'piano', 0.16, 'F4+C5 A5 G5 C5 D5+F5 C6 A5 G5 A#4+F5 D6 C6 F5 C5+E5*3'), neon: T('modern', 'synth', 0.1, 'E5 B4 E5 G5 _ F#5 _ D5 E5 B4 E5 A5 _ G5 _ F#5'), spark: T('modern', 'pluck', 0.1, 'C6 G5 E6 C6 G6 _*2 B5 F5 D6 B5 F6 _*2 C6 E6 G6 C7*2'), metro: T('modern', 'pluck', 0.14, 'D5 D5 _ F5 _ G5 A5 _ C6 A5 _ G5 _ F5 D5 _'), wave: T('modern', 'glass', 0.14, 'E5 G#5 B5 E6 B5 G#5 F#5 A5 C#6 F#6 C#6 A5'), bounce: T('modern', 'marimba', 0.12, 'C5 _ C6 _ G5 G5 _ E5 F5 _ F6 _ C6 C6 _ A5'),
+  sunrise: T('calm', 'soft', 0.3, 'G4 B4 D5*2 E5 D5 B4*2 A4 D5 F#5*3'), calm: T('calm', 'soft', 0.4, 'G4 B4 D5*3'), chime: T('calm', 'bells', 0.5, 'G5 D#5*2', 1.5), lake: T('calm', 'glass', 0.28, 'A4+E5*2 C5 B4 F4+C5*2 A4 G4 C4+G4*4'), feather: T('calm', 'bells', 0.22, 'B5 G5 D6*2 A5 E5 C6*3'), night: T('calm', 'soft', 0.32, 'E4 B4 F#5 G5*2 D4 A4 E5 F#5*3'), zen: T('calm', 'bells', 0.6, 'C4 G4 D5*2', 2), garden: T('calm', 'marimba', 0.2, 'D5 F#5 A5 _ B5 A5 _ F#5 E5 _ G5 _ D5*3'),
+  arcade: T('fun', 'retro', 0.08, 'C5 E5 G5 C6 _ G5 C6*3 _ D5 F#5 A5 D6 _ A5 D6*3'), robot: T('fun', 'retro', 0.07, 'C4 C6 D4 A5 _ F4 F6 _*2 G4 D6 C4 C6 _ E6 E6'), coin: T('fun', 'retro', 0.09, 'B5 E6*4 _*2 B5 E6*4 _*2 D6 G6*5'), birds: T('fun', 'whistle', 0.05, 'E7 G7 A7 _*4 E7 G7 A7 G7 _*6 C7 F7 _ C7 F7 _ D7 G7 A7'), disco: T('fun', 'synth', 0.12, 'A4 A5 A4 A5 F4 F5 F4 F5 G4 G5 G4 G5 E4 E5 G#4 B4'), circus: T('fun', 'pluck', 0.1, 'G5 F#5 G5 _ E5 D#5 E5 _ C5 E5 G5 C6 _ B5 C6*2'), salsa: T('fun', 'piano', 0.12, 'C5+E5 _ G4 C5+E5 _ G4 C5+E5 _ D5+F5 _ G4 D5+F5 _ B4 D5+G5*2'), ladder: T('fun', 'pluck', 0.08, 'C5 D5 E5 F5 G5 A5 B5 C6 _*2 C6 B5 A5 G5 F5 E5 D5 C5'),
+  elise: T('classical', 'piano', 0.17, 'E5 D#5 E5 D#5 E5 B4 D5 C5 A4*3 C4 E4 A4 B4*3 E4 G#4 B4 C5*3'), joy: T('classical', 'bells', 0.26, 'E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 E5*1.5 D5*0.5 D5*2'), serenade: T('classical', 'pluck', 0.15, 'G5*2 _ D5 G5*2 _ D5 G5 D5 G5 B5 D6*3 _ C6*2 _ A5 C6*2 _ A5 C6 A5 F#5 A5 D5*3'), turkish: T('classical', 'piano', 0.1, 'B4 A4 G#4 A4 C5*2 _*2 D5 C5 B4 C5 E5*2 _*2 F5 E5 D#5 E5 B5 A5 G#5 A5 B5 A5 G#5 A5 C6*4'), spring: T('classical', 'glass', 0.17, 'E5*2 G#5*2 G#5*2 G#5*2 F#5 E5 B5*5 B5 A5 G#5*2 G#5*2 G#5*2 F#5 E5 B5*5'), morning: T('classical', 'soft', 0.22, 'B5 G#5 F#5 E5 F#5 G#5 B5 G#5 F#5 E5 F#5*0.5 G#5*0.5 F#5*0.5 G#5*0.5 B5*2'), canon: T('classical', 'bells', 0.32, 'F#5 E5 D5 C#5 B4 A4 B4 C#5*2'),
+};
+export const GROUPS = ['phones', 'modern', 'calm', 'fun', 'classical'];
+const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const hz = (n) => { const m = /^([A-G])(#?)(\d)$/.exec(n); if (!m) throw new Error(`bad note ${n}`); return 440 * 2 ** ((SEMI[m[1]] + (m[2] ? 1 : 0) + (+m[3] + 1) * 12 - 69) / 12); };
+
+/** Parse a score into [{ freqs, start, len }] plus its total length in seconds. */
+export function score(id) {
+  const r = RINGTONES[id] || RINGTONES.classic; const s = SOUND[r.sound]; const notes = []; let at = 0, end = 0;
+  for (const tok of r.score.split(' ')) { const [n, k] = tok.split('*'); const len = r.step * (k ? +k : 1); if (n !== '_') { const l = len + s.ring * Math.min(r.step, 0.25); notes.push({ freqs: n.split('+').map(hz), start: at, len: l }); end = Math.max(end, at + l); } at += len; }
+  return { notes, length: end, period: end + r.gap, sound: s };
+}
+
+/** Schedule one pass of a ringtone; returns { length, period } in seconds. */
 export function playRingtone(ctx, id, at = ctx.currentTime + 0.05) {
-  const r = ringtone(id); let end = 0;
-  for (const [freqs, start, len] of r.notes) {
-    const t = at + start; const g = ctx.createGain(); g.connect(ctx.destination); end = Math.max(end, start + len);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r.volume, t + 0.006);
-    if (r.fade) g.gain.exponentialRampToValueAtTime(0.0005, t + len); else { g.gain.setValueAtTime(r.volume, t + len - 0.012); g.gain.linearRampToValueAtTime(0, t + len); }
-    freqs.forEach((f, i) => { const o = ctx.createOscillator(); const v = ctx.createGain(); o.type = r.wave || 'sine'; o.frequency.value = f; v.gain.value = i ? 0.35 : 1; o.connect(v).connect(g); o.start(t); o.stop(t + len); });
+  const { notes, length, period, sound } = score(id); const bus = ctx.createDynamicsCompressor(); bus.threshold.value = -12; bus.connect(ctx.destination);
+  for (const { freqs, start, len } of notes) {
+    const t = at + start; const g = ctx.createGain(); const v = sound.v / Math.sqrt(freqs.length); g.connect(bus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.005);
+    if (sound.fade) g.gain.exponentialRampToValueAtTime(0.0005, t + len); else { g.gain.setValueAtTime(v, t + len - 0.012); g.gain.linearRampToValueAtTime(0, t + len); }
+    for (const f of freqs) for (const [ratio, gain] of sound.p) { const o = ctx.createOscillator(); const w = ctx.createGain(); o.type = sound.wave || 'sine'; o.frequency.value = f * ratio; w.gain.value = gain; o.connect(w).connect(g); o.start(t); o.stop(t + len); }
   }
-  return end;
+  return { length, period };
 }

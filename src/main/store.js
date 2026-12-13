@@ -3,7 +3,7 @@
 const fs = require('fs'); const path = require('path');
 const DEFAULTS = {
   accounts: [], active: null, dnd: false, autoAnswer: false, dtmf: 'auto', recordAll: false, codecs: ['G722', 'PCMA', 'PCMU'],
-  mic: 'default', speaker: 'default', ringer: 'default', ringtone: 'classic', volume: 1, micGain: 1, echo: true, noise: true, agc: true,
+  mic: 'default', speaker: 'default', ringer: 'default', ringtone: 'classic', ringtoneFile: null, ringtoneName: '', volume: 1, micGain: 1, echo: true, noise: true, agc: true,
   language: 'auto', theme: 'system', openAtLogin: false, alwaysOnTop: false, autoUpdate: true, bounds: null,
 };
 class Store {
