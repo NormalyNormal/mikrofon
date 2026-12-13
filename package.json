@@ -1,0 +1,124 @@
+{
+  "name": "mikrofon-sip",
+  "productName": "MikroFon",
+  "version": "1.0.0",
+  "description": "Lekki softphone SIP na macOS, Windows i Linux",
+  "author": {
+    "name": "MikroFon",
+    "email": "mikrofon@localhost"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder -mwl --publish never && node scripts/release.js",
+    "dist:mac": "electron-builder -m --publish never",
+    "dist:win": "electron-builder -w --publish never",
+    "dist:linux": "electron-builder -l --publish never",
+    "test:app": "node test/app.e2e.js",
+    "keygen": "node scripts/keygen.js"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "update": {
+    "url": "https://github.com/NormalyNormal/mikrofon/releases/latest/download/update.json",
+    "publicKey": "MCowBQYDK2VwAyEAxyrYF9PUe3tNLglHdG9D6VHcl5TaQ9INQmzz8dnF/0s="
+  },
+  "homepage": "https://github.com/NormalyNormal/mikrofon",
+  "build": {
+    "appId": "pl.mikrofon.sip",
+    "productName": "MikroFon",
+    "artifactName": "MikroFon-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronLanguages": [
+      "pl",
+      "en",
+      "en-US"
+    ],
+    "npmRebuild": false,
+    "protocols": [
+      {
+        "name": "SIP",
+        "schemes": [
+          "sip",
+          "sips",
+          "tel",
+          "callto"
+        ]
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.business",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MikroFon używa mikrofonu podczas rozmów.",
+        "NSLocalNetworkUsageDescription": "MikroFon łączy się z centralą telefoniczną w sieci lokalnej."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Network;Telephony",
+      "icon": "build/icon.png",
+      "mimeTypes": [
+        "x-scheme-handler/sip",
+        "x-scheme-handler/sips",
+        "x-scheme-handler/tel"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NormalyNormal/mikrofon.git"
+  }
+}
