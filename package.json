@@ -1,7 +1,7 @@
 {
   "name": "mikrofon-sip",
   "productName": "MikroFon",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Lekki softphone SIP na macOS, Windows i Linux",
   "author": {
     "name": "MikroFon",

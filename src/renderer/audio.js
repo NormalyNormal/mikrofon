@@ -36,9 +36,9 @@ export class Audio {
   }
   /** Play a ringtone once on the ringer device; null stops it. Never sounds over a call. */
   async preview(id) {
-    clearTimeout(this.demoTimer); const old = this.demo; this.demo = null; old?.close(); if (!id || this.kind || this.ctx) return;
-    const ctx = new AudioContext(); this.demo = ctx; await sink(ctx, this.cfg.ringer); if (this.demo !== ctx) return;
-    const s = await this.#ring(ctx, id, () => this.demo === ctx, false); this.demoTimer = setTimeout(() => { if (this.demo === ctx) this.preview(null); }, Math.min(s, 20) * 1000 + 300);
+    clearTimeout(this.demoTimer); const old = this.demo; this.demo = null; old?.close(); if (!id || this.kind || this.ctx) { if (old) this.onPreview?.(); return; }
+    const ctx = new AudioContext(); this.demo = ctx; this.onPreview?.(); await sink(ctx, this.cfg.ringer); if (this.demo !== ctx) return;
+    const s = await this.#ring(ctx, id, () => this.demo === ctx, false); this.demoTimer = setTimeout(() => { if (this.demo === ctx) this.preview(null); }, Math.min(s, 40) * 1000 + 300);
   }
   /** Ring until `alive` turns false. A custom file that cannot be played falls back to the classic tone. */
   async #ring(ctx, id, alive, repeat = true) {
